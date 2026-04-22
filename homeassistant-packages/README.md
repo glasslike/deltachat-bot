@@ -1,4 +1,4 @@
-## All bot-related automations/scripts those with the business logic itself are here
+## All bot-related automation and scripts, including the business logic itself, are located here
 
-The actual HA related logic is here.
-There are two examples of the HA package: the simple (quick win with DeltaChat bot), and an extended version (that contains command router to control both Telegram and DeltaChat bot instances at the same time)
+The actual Home Assistant-related logic is here. 
+There are two examples of the HA package: a simple one (a quick win with the Delta Chat bot), and an extended version (which includes a command router to control both Telegram and Delta Chat bot instances simultaneously).
