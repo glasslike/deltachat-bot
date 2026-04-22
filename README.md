@@ -14,8 +14,6 @@ exclusively in Home Assistant.
 This separation keeps the bot simple, auditable, and suitable for
 long-running, production-grade deployments.
 
----
-
 ## Key Features
 - Delta Chat command interface for Home Assistant
 - Transport-only architecture (no automation logic in the bot)
@@ -25,8 +23,6 @@ long-running, production-grade deployments.
 - Text and file delivery support
 - Safe single-threaded usage of Delta Chat JSON-RPC
 - Designed for autonomous and offline-capable operation
-
----
 
 ## Architecture
 
@@ -50,7 +46,54 @@ Delta Chat client
 
 The bot functions purely as a **transport and validation layer**.
 
----
+## Threading Model
+
+To remain safe with Delta Chat JSON-RPC:
+
+- **Main AppDaemon thread**
+  - Receives MQTT messages
+  - Validates and enqueues outgoing messages
+
+- **Dedicated worker thread**
+  - Owns the Delta Chat JSON-RPC connection
+  - Processes incoming Delta Chat events
+  - Sends messages and files
+  - Drains the outgoing message queue
+
+All Delta Chat API calls are executed from a single thread.
+
+## Security Model
+
+- Only allowlisted sender addresses are accepted
+- Messages from unknown senders are ignored
+- In **unencrypted chats**, only `/setup` and `/status` are allowed
+- In **encrypted private chats**, free chatting is disabled by default
+- No automatic contact or chat creation is performed
+
+All higher-level authorization is expected to be handled in Home Assistant.
+
+## Design Rationale
+
+- **MQTT instead of Home Assistant API**  
+  Reduces coupling and avoids dependency on WebSocket stability.
+
+- **Transport-only bot**  
+  Keeps the integration simple and auditable.
+
+- **Single source of truth**  
+  All automation logic resides in Home Assistant.
+
+## Deployment Requirements
+
+- AppDaemon with MQTT plugin enabled
+- Mosquitto MQTT broker
+- Delta Chat account configured and operational
+- Home Assistant with MQTT triggers and scripts
+
+### Dependencies
+
+- Delta Chat JSON-RPC bindings  
+  https://py.delta.chat/index.html
 
 ## Message Handling Rules
 
@@ -63,8 +106,6 @@ The following commands are processed directly by the bot:
 
 - `/status`  
   Returns encryption and chat status information.
-
----
 
 ### Forwarded Commands
 
@@ -79,8 +120,6 @@ Examples:
 - `/report`
 - `/alarms_on`
 - `/heater_preset_away`
-
----
 
 ## MQTT Interface
 
@@ -116,8 +155,6 @@ Forward validated Delta Chat commands to Home Assistant.
 | `ts` | UTC timestamp (ISO 8601). |
 
 Only valid commands are forwarded.
-
----
 
 ### Home Assistant → Delta Chat
 
@@ -177,8 +214,6 @@ bridge.
 
 This file is intended to be included separately into the main documentation.
 
----
-
 ## AppDaemon Plugins Configuration
 
 The bot requires two AppDaemon plugins:
@@ -218,8 +253,6 @@ plugins:
   and secure way to authenticate AppDaemon when running as a Home Assistant
   add-on.
 
----
-
 #### `MQTT` Plugin
 
 - `type: mqtt`  
@@ -244,15 +277,14 @@ plugins:
   MQTT credentials as defined in Home Assistant secrets.  
   Required when the Mosquitto broker uses authentication.
 
-
-## Summary
+### Summary
 
 - The HASS plugin provides optional access to Home Assistant internals
 - The MQTT plugin is mandatory and used as the primary transport
 - Automatic MQTT subscriptions are intentionally disabled
 - All security and access control is enforced at the application level
 
-## Why MQTT Plugin Is Required
+### Why MQTT Plugin Is Required
 
 Using the MQTT plugin directly (instead of calling Home Assistant services to
 publish MQTT messages) provides the following benefits:
@@ -264,128 +296,6 @@ publish MQTT messages) provides the following benefits:
 
 For this reason, all MQTT communication in the bot is performed via the
 AppDaemon MQTT plugin API.
-
----
-
-## Threading Model
-
-To remain safe with Delta Chat JSON-RPC:
-
-- **Main AppDaemon thread**
-  - Receives MQTT messages
-  - Validates and enqueues outgoing messages
-
-- **Dedicated worker thread**
-  - Owns the Delta Chat JSON-RPC connection
-  - Processes incoming Delta Chat events
-  - Sends messages and files
-  - Drains the outgoing message queue
-
-All Delta Chat API calls are executed from a single thread.
-
----
-
-## Security Model
-
-- Only allowlisted sender addresses are accepted
-- Messages from unknown senders are ignored
-- In **unencrypted chats**, only `/setup` and `/status` are allowed
-- In **encrypted private chats**, free chatting is disabled by default
-- No automatic contact or chat creation is performed
-
-All higher-level authorization is expected to be handled in Home Assistant.
-
----
-
-## Configuration
-
-### AppDaemon Dependency Management (Offline-Ready Setup)
-
-By design, AppDaemon downloads external Python dependencies from the internet
-every time the add-on is restarted.  
-This behavior is **not suitable for autonomous or failure-resilient systems**.
-
-To ensure offline-capable and deterministic operation:
-
-1. All external Python dependencies are explicitly listed in `requirements.txt`
-   within the AppDaemon app directory.
-
-2. A helper script is provided to download all required Python wheels manually:
-
-```bash
-/homeassistant/www/wheels_download.sh
-```
-
-When executed, this script downloads all required wheels into:
-
-```text
-/homeassistant/appdaemon_wheels
-```
-
-3. AppDaemon is configured to always install dependencies from the local wheel
-   cache by adding the following to the add-on configuration (UI):
-
-```yaml
-init_commands:
-  - >-
-    for f in $(find /homeassistant/appdaemon_apps -name requirements.txt); do
-    python3 -m pip install --no-index
-    --find-links=/homeassistant/appdaemon_wheels -r "$f"; done
-```
-
-This ensures:
-- no internet access is required at runtime
-- consistent dependency versions
-- predictable startup behavior
-
----
-
-### Path Normalization (`PATH_ALIASES`)
-
-Home Assistant Core and the AppDaemon add-on use different filesystem roots:
-
-- Home Assistant Core uses `/config`
-- AppDaemon add-on typically uses `/homeassistant`
-
-To allow Home Assistant to reference files using `/config/...` paths while
-AppDaemon accesses them correctly, the bot performs path normalization using
-explicit aliases:
-
-```python
-PATH_ALIASES = [("/config/", "/homeassistant/")]
-```
-
-This mechanism ensures that file paths provided by Home Assistant (for example
-snapshots or media files) remain valid when used by AppDaemon.
-
----
-
-## Deployment Requirements
-
-- AppDaemon with MQTT plugin enabled
-- Mosquitto MQTT broker
-- Delta Chat account configured and operational
-- Home Assistant with MQTT triggers and scripts
-
----
-
-## Design Rationale
-
-- **MQTT instead of Home Assistant API**  
-  Reduces coupling and avoids dependency on WebSocket stability.
-
-- **Transport-only bot**  
-  Keeps the integration simple and auditable.
-
-- **Single source of truth**  
-  All automation logic resides in Home Assistant.
-
----
-
-## Dependencies
-
-- Delta Chat JSON-RPC bindings  
-  https://py.delta.chat/index.html
   
 ---
 
@@ -409,8 +319,6 @@ typically configured in `apps.yaml`.
   /homeassistant/deltachat_files
   ```
 
----
-
 ### Access Control
 
 - `allowlist`  
@@ -421,8 +329,6 @@ typically configured in `apps.yaml`.
   List of addresses allowed to send arbitrary commands in encrypted private
   chats.  
   All other private encrypted chats are restricted to control commands only.
-
----
 
 ### Anti-Spam / Rate Limiting
 
@@ -447,8 +353,6 @@ typically configured in `apps.yaml`.
 These options are useful to mimic human-like behavior and reduce the likelihood
 of provider-side spam filtering.
 
----
-
 ### Logging Controls
 
 - `log_core_info`  
@@ -459,3 +363,21 @@ of provider-side spam filtering.
 
 - `log_core_error`  
   Enables logging of error messages from the Delta Chat core.
+
+### Path Normalization (`PATH_ALIASES`)
+
+Home Assistant Core and the AppDaemon add-on use different filesystem roots:
+
+- Home Assistant Core uses `/config`
+- AppDaemon add-on typically uses `/homeassistant`
+
+To allow Home Assistant to reference files using `/config/...` paths while
+AppDaemon accesses them correctly, the bot performs path normalization using
+explicit aliases:
+
+```python
+PATH_ALIASES = [("/config/", "/homeassistant/")]
+```
+
+This mechanism ensures that file paths provided by Home Assistant (for example
+snapshots or media files) remain valid when used by AppDaemon.
