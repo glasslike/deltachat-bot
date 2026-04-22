@@ -1,4 +1,4 @@
-# Delta Chat ↔ Home Assistant command bridge
+# Delta Chat ↔ Home Assistant Command bridge
 
 ## Overview
 
