@@ -10,28 +10,19 @@
 # Delta Chat
 #    ↓
 # AppDaemon (DeltaChat core)
-#    ↓   (direct MQTT publish, no HA API)
+#    ↓   (direct MQTT publish)
 # Mosquitto
 #    ↓
 # Home Assistant (DeltaChat MQTT trigger)
 #    ↓
-# bot_notify (helper script)
+# Command handler automations
+#    ↓
+# deltachat_send (helper script)
 #    ↓
 # Delta Chat
 #
 
 bot_control:
-  ##### Helpers #####################################################################################################
-
-  # Notifications global thresholds per platform
-  input_select:
-    bot_deltachat_notify_level:
-      name: DeltaChat notify level (bot_control package)
-      options: [warning, alarm, critical]
-
-    bot_telegram_notify_level:
-      name: Telegram notify level (bot_control package)
-      options: [warning, alarm, critical]
 
   ##### Scripts : helpers ###########################################################################################
   #
@@ -63,141 +54,12 @@ bot_control:
                 } | tojson
               }}
 
-    ##### Scripts : Command handlers #####################################################################################
-
-    # /report handler
-    cmd_report_reply:
-      alias: Bot cmd report
-      mode: single
-      fields:
-        platform: { required: true }
-        telegram_chat_id: { required: false }
-        deltachat_addr: { required: false }
-        deltachat_chat_id: { required: false }
-      sequence:
-        - variables:
-            msg_text: |
-              {{"\U00002139"}} *{{ as_timestamp(states('sensor.date_time_iso')) | timestamp_custom('%Y-%m-%d %H:%M %Z') }}*
-              Ver: {{ states('sensor.ha_version_cur_upd') }}
-              Notif: {{ states('input_select.bot_telegram_notify_level')[:4] }}@tlg | {{ states('input_select.bot_deltachat_notify_level')[:4] }}@delta
-              Uptime: {{ states('sensor.uptime') | as_datetime | relative_time }} | {{ states('sensor.last_boot') | as_datetime | relative_time }}
-              Home: {{ states('sensor.th_inside_temperature') }}°C | {{ states('sensor.th_inside_humidity') | float(default=0) | round(0) }}%
-              Outside: {{ states('sensor.th_outside_temperature') }}°C | {{ states('sensor.th_outside_humidity') | float(default=0) | round(0) }}%
-              Floor: {{ state_attr('climate.floor_thermostat', 'hvac_action') | capitalize }}({{ states('climate.floor_thermostat') | capitalize }}) | {{ state_attr('climate.floor_thermostat', 'preset_mode') | capitalize }}({{ state_attr('climate.floor_thermostat', 'temperature') }})
-              Heater: {{ state_attr('climate.custom_mi_space_heater', 'hvac_action') | capitalize }}({{ states('climate.custom_mi_space_heater') | capitalize }}) | {{ state_attr('climate.custom_mi_space_heater', 'preset_mode') | capitalize }}({{ state_attr('climate.custom_mi_space_heater', 'temperature') }})
-              Water pump: {{ states('switch.water_pump_relay') | capitalize }}
-        - service: script.bot_notify
-          data:
-            platforms: ["{{ platform }}"]
-            telegram_chat_id: "{{ telegram_chat_id | default('') }}"
-            deltachat_addr: "{{ deltachat_addr | default('') | lower }}"
-            deltachat_chat_id: "{{ deltachat_chat_id | default(None) }}"
-            text: "{{ msg_text }}"
-
-
-    ##### Camera screenshots #####
-
-    # /cams handler
-    cmd_cams:
-      alias: Bot cmd cams
-      mode: single
-      fields:
-        platform: { required: true }
-        telegram_chat_id: { required: false }
-        deltachat_addr: { required: false }
-        deltachat_chat_id: { required: false }
-      sequence:
-        - service: camera.snapshot
-          target:
-            entity_id: camera.camera_1
-          data:
-            filename: "/config/www/cam_snapshots/cam1_snapshot_last.jpg"
-        - service: camera.snapshot
-          target:
-            entity_id: camera.camera_2
-          data:
-            filename: "/config/www/cam_snapshots/cam2_snapshot_last.jpg"
-        - delay: 00:00:03
-        - service: script.bot_notify
-          data:
-            platforms: ["{{ platform }}"]
-            telegram_chat_id: "{{ telegram_chat_id | default('') }}"
-            deltachat_addr: "{{ deltachat_addr | default('') | lower }}"
-            deltachat_chat_id: "{{ deltachat_chat_id | default(None) }}"
-            text: "cam1"
-            file: "/config/www/cam_snapshots/cam1_snapshot_last.jpg"
-        - service: script.bot_notify
-          data:
-            platforms: ["{{ platform }}"]
-            telegram_chat_id: "{{ telegram_chat_id | default('') }}"
-            deltachat_addr: "{{ deltachat_addr | default('') | lower }}"
-            deltachat_chat_id: "{{ deltachat_chat_id | default(None) }}"
-            text: "cam2"
-            file: "/config/www/cam_snapshots/cam2_snapshot_last.jpg"
-
-    ##### Alarms ###################
-
-    # /alarms_off handler
-    cmd_alarms_off:
-      alias: Bot cmd alarms off
-      mode: single
-      fields:
-        platform: { required: true }
-        telegram_chat_id: { required: false }
-        deltachat_addr: { required: false }
-        deltachat_chat_id: { required: false }
-        message_prefix: { required: false }
-      sequence:
-        - service: automation.turn_off
-          target:
-            entity_id:
-              - automation.front_door_alarm
-              - automation.rear_door_alarm
-              - automation.gate_vibration_alarm
-              - automation.native_frigate_alerts
-
-        - service: script.bot_notify
-          data:
-            platforms: ["{{ platform }}"]
-            telegram_chat_id: "{{ telegram_chat_id | default('') }}"
-            deltachat_addr: "{{ deltachat_addr | default('') | lower }}"
-            deltachat_chat_id: "{{ deltachat_chat_id | default(None) }}"
-            text: "{{ message_prefix | default('') }} All door alarms: Disabled"
-
-    # /alarms_on handler
-    cmd_alarms_on:
-      alias: Bot cmd alarms on
-      mode: single
-      fields:
-        platform: { required: true }
-        telegram_chat_id: { required: false }
-        deltachat_addr: { required: false }
-        deltachat_chat_id: { required: false }
-        message_prefix: { required: false }
-      sequence:
-        - service: automation.turn_on
-          target:
-            entity_id:
-              - automation.front_door_alarm
-              - automation.rear_door_alarm
-              - automation.gate_vibration_alarm
-              - automation.native_frigate_alerts
-
-        - service: script.bot_notify
-          data:
-            platforms: ["{{ platform }}"]
-            telegram_chat_id: "{{ telegram_chat_id | default('') }}"
-            deltachat_addr: "{{ deltachat_addr | default('') | lower }}"
-            deltachat_chat_id: "{{ deltachat_chat_id | default(None) }}"
-            text: "{{ message_prefix | default('') }} All door alarms: Enabled"
-
-
   ##### Automations ##################################################################################################
   #
   automation:
-    # Unified command router (command -> processing -> response)
-    - id: bot_command_router
-      alias: Bot command router
+    # /report handler
+    - id: bot_cmd_handler_report
+      alias: Bot cmd report
       initial_state: true
 
       trigger:
@@ -208,76 +70,25 @@ bot_control:
       variables:
 
         # Extract the command text
-        cmd: >-
-          {% if platform == 'telegram' %}
-            {{ trigger.event.data.command | default('') }}
-          {% elif platform == 'deltachat' %}
-            {{ trigger.payload_json.command | default('') }}
-          {% else %}
-            {{ '' }}
-          {% endif %}
+        cmd: {{ trigger.payload_json.command | default('') }}
 
         # Reply target (deltachat addr)
-        dc_addr: >-
-          {% if platform == 'deltachat' %}
-            {{ trigger.payload_json.addr | default('') | lower }}
-          {% else %}
-            {{ '' }}
-          {% endif %}
+        dc_addr: {{ trigger.payload_json.addr | default('') | lower }}
 
         # Reply target (deltachat chat_id)
-        dc_chat_id: >-
-          {% if platform == 'deltachat' %}
-            {{ trigger.payload_json.chat_id | default('') }}
-          {% else %}
-            {{ '' }}
-          {% endif %}
+        dc_chat_id: {{ trigger.payload_json.chat_id | default('') }}
 
       condition:
-        - condition: template
-          value_template: >-
-            {{ cmd is string
-               and cmd.startswith('/')
-               and (' ' not in cmd)
-               and (cmd | length > 1) }}
+        - condition: "{{ cmd == '/report' }}"
 
       action:
 
-        # Route commands to handler scripts
-        - choose:
-
-            - conditions: "{{ cmd == '/report' }}"
-              sequence:
-                - service: script.cmd_report_reply
-                  data:
-                    platform: "{{ platform }}"
-                    telegram_chat_id: "{{ tg_chat_id }}"
-                    deltachat_addr: "{{ dc_addr }}"
-                    deltachat_chat_id: "{{ dc_chat_id }}"
-
-            - conditions: "{{ cmd == '/alarms_off' }}"
-              sequence:
-                - service: script.cmd_alarms_off
-                  data:
-                    platform: "{{ platform }}"
-                    telegram_chat_id: "{{ tg_chat_id }}"
-                    deltachat_addr: "{{ dc_addr }}"
-                    deltachat_chat_id: "{{ dc_chat_id }}"
-
-            - conditions: "{{ cmd == '/alarms_on' }}"
-              sequence:
-                - service: script.cmd_alarms_on
-                  data:
-                    platform: "{{ platform }}"
-                    telegram_chat_id: "{{ tg_chat_id }}"
-                    deltachat_addr: "{{ dc_addr }}"
-                    deltachat_chat_id: "{{ dc_chat_id }}"
-                    
-            - conditions: "{{ cmd == '/cams' }}"
-              sequence:
-                - service: script.cmd_cams
-                  data:
-                    platform: "{{ platform }}"
-                    telegram_chat_id: "{{ tg_chat_id }}"
-                    deltachat_addr: "{{ dc_addr }}"
-                    deltachat_chat_id: "{{ dc_chat_id }}"
+        - service: script.deltachat_send
+          data:
+            addr: "{{ dc_addr }}"
+            chat_id: "{{ dc_chat_id }}"
+            text: |
+              {{"\U00002139"}} *{{ as_timestamp(states('sensor.date_time_iso')) | timestamp_custom('%Y-%m-%d %H:%M %Z') }}*
+              Ver: {{ states('sensor.ha_version_cur_upd') }}
+              Notif: {{ states('input_select.bot_telegram_notify_level')[:4] }}@tlg | {{ states('input_select.bot_deltachat_notify_level')[:4] }}@delta
+              Uptime: {{ states('sensor.uptime') | as_datetime | relative_time }} | {{ states('sensor.last_boot') | as_datetime | relative_time }}
