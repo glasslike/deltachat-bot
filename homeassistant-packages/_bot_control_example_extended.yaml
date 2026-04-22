@@ -10,10 +10,10 @@
 # Delta Chat
 #    ↓
 # AppDaemon (DeltaChat core)
-#    ↓   (direct MQTT publish, no HA API)
+#    ↓   (direct MQTT publish)
 # Mosquitto
 #    ↓
-# Home Assistant (DeltaChat MQTT trigger / or Telegram event)
+# Home Assistant (DeltaChat MQTT trigger /or Telegram event)
 #    ↓                                            ↓
 # bot_command_router
 #    ↓
@@ -168,9 +168,6 @@ bot_control:
             deltachat_chat_id: "{{ deltachat_chat_id | default(None) }}"
             text: "{{ msg_text }}"
 
-
-    ##### Camera screenshots #####
-
     # /cams handler
     cmd_cams:
       alias: Bot cmd cams
@@ -195,8 +192,6 @@ bot_control:
             deltachat_chat_id: "{{ deltachat_chat_id | default(None) }}"
             text: "cam1"
             file: "/config/www/cam_snapshots/cam1_snapshot_last.jpg"
-
-    ##### Alarms ###################
 
     # /alarms_off handler
     cmd_alarms_off:
