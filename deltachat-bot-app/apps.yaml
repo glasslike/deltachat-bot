@@ -1,0 +1,50 @@
+# # Add this to the 'plugins' section of the appdaemon config (/addon_configs/a0d7b954_appdaemon/appdaemon.yaml):
+#   plugins:
+#     HASS:
+#       type: hass
+#       token: !env_var SUPERVISOR_TOKEN
+#     MQTT:
+#       type: mqtt
+#       namespace: mqtt
+#       client_host: core-mosquitto
+#       client_topics: NONE # (defaults to # - subscribes to all topics on the broker). We use NONE, and subscribe only to a specific topic within the app.
+#       client_user: !secret mqtt_usr
+#       client_password: !secret mqtt_pwd
+
+---
+deltachat_bot:
+  module: deltachat_bot
+  class: DeltaChatBot
+  storage_path: /homeassistant/deltachat_files
+  addr: !secret deltachat_addr
+  mail_pw: !secret deltachat_mail_pw
+
+  # Optional email parameters
+  #mail_smtp: "smtp.yandex.ru"
+  #mail_imap: "imap.yandex.ru"
+  #mail_smtp_security: 1
+  #mail_imap_security: 1
+  
+  # Allowlist
+  allowlist:
+    - "user1@gmail.com"
+    - "user2@gmail.com"
+
+  # Allowed for private chat with the bot
+  private_chatting_allowed:
+    - "user1@gmail.com"
+  
+  # Logging
+  log_core_info: false
+  log_core_warning: true
+  log_core_error: true
+
+  # Anti-spam / human-like sending
+  send_delay_min: 0       # seconds, 0 = off
+  send_delay_max: 0       # seconds, 0 = off
+
+  random_suffix_enabled: false
+  random_suffix_length_min: 5
+  random_suffix_length_max: 15
+  random_suffix_charset: ".: "
+  #random_suffix_charset: "abcdefghijklmnopqrstuvwxyz0123456789"
