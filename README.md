@@ -35,7 +35,7 @@ AppDaemon (this bot)
     ↓
 Mosquitto MQTT broker
     ↓
-Home Assistant (MQTT triggers & scripts)
+Home Assistant (automations with MQTT triggers)
     ↓
 Mosquitto MQTT broker
     ↓
